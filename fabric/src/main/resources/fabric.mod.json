@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${version}",
+  "name": "${mod_name}",
+  "description": "${mod_description}",
+  "authors": [
+    "${author}"
+  ],
+  "license": "${license}",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.kingpixel.ultradatapacksplus.fabric.UltraDatapacksPlusFabric"
+    ]
+  },
+  "mixins": [
+    "ultradatapacksplus.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "fabric-api": "*",
+    "minecraft": "1.21.1",
+    "architectury": ">=13.0.8",
+    "cobblemon": "*",
+    "cobbleutils": "*"
+  }
+}

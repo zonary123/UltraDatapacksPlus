@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.kingpixel.ultradatapacksplus.mixins",
+  "compatibilityLevel": "JAVA_21",
+  "injectors": {
+    "defaultRequire": 0
+  },
+  "mixins": [
+    "FossilMultiblockStructureMixin",
+    "PokemonInteractionEncodingMixin"
+  ]
+}

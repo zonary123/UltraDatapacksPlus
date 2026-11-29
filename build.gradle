@@ -1,0 +1,91 @@
+plugins {
+    id "architectury-plugin" version "3.4-SNAPSHOT"
+    id "dev.architectury.loom" version "1.9-SNAPSHOT" apply false
+    id "org.jetbrains.kotlin.jvm" version "2.2.21" apply false
+}
+
+def isDev = project.hasProperty("isDev") ? project.property("isDev").toBoolean() : false
+ext.hash_id = ""
+if (isDev) {
+    try {
+        ext.hash_id = 'git rev-parse --short HEAD'.execute().text.trim()
+    } catch (Exception ignored) {
+        ext.hash_id = "dev"
+    }
+}
+
+version = project.mod_version + (isDev ? "-dev-${hash_id}" : "")
+
+architectury {
+    minecraft = rootProject.minecraft_version
+}
+
+subprojects {
+    apply plugin: "dev.architectury.loom"
+    version = rootProject.version
+
+    configurations.configureEach {
+        resolutionStrategy {
+            force "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
+            eachDependency { details ->
+                if (details.requested.group == "net.fabricmc" && details.requested.name == "fabric-loader") {
+                    details.useVersion(rootProject.fabric_loader_version)
+                }
+            }
+        }
+    }
+
+    loom {
+        silentMojangMappingsLicense()
+    }
+
+    dependencies {
+        minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
+        mappings loom.layered {
+            it.mappings("net.fabricmc:yarn:${rootProject.yarn_mappings}:v2")
+            it.mappings("dev.architectury:yarn-mappings-patch-neoforge:${rootProject.yarn_mappings_patch_neoforge_version}")
+        }
+
+        compileOnly "org.projectlombok:lombok:${rootProject.lombok_version}"
+        annotationProcessor "org.projectlombok:lombok:${rootProject.lombok_version}"
+    }
+}
+
+allprojects {
+    apply plugin: "java"
+    apply plugin: "architectury-plugin"
+    apply plugin: "maven-publish"
+
+    base {
+        archivesName = "${rootProject.archives_base_name}-${rootProject.minecraft_version}-${project.name}"
+    }
+
+    group = rootProject.maven_group
+
+    repositories {
+        mavenCentral()
+        gradlePluginPortal()
+        maven { url = "https://jitpack.io" }
+        maven { url = "https://maven.fabricmc.net/" }
+        maven { url = "https://maven.architectury.dev/" }
+        maven { url = "https://maven.neoforged.net/releases/" }
+        maven { url = "https://maven.impactdev.net/repository/development/" }
+        maven { url = "https://maven.nucleoid.xyz/" }
+        maven { url = "https://oss.sonatype.org/content/repositories/snapshots" }
+        maven { url = "https://s01.oss.sonatype.org/content/repositories/snapshots" }
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = "UTF-8"
+        options.release = 21
+    }
+
+    java {
+        def targetJavaVersion = 21
+        def javaVersion = JavaVersion.toVersion(targetJavaVersion)
+        if (JavaVersion.current() < javaVersion) {
+            toolchain.languageVersion = JavaLanguageVersion.of(targetJavaVersion)
+        }
+        withSourcesJar()
+    }
+}
