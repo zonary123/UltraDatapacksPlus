@@ -9,12 +9,17 @@ import com.kingpixel.ultradatapacksplus.UltraDatapacksPlus;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -32,10 +37,87 @@ public final class ActionExecutor {
   }
 
   public static void sendMessage(@Nullable ServerPlayerEntity player, @Nullable String message) {
+    sendMessage(player, message, Collections.emptyMap());
+  }
+
+  public static void sendMessage(
+    @Nullable ServerPlayerEntity player,
+    @Nullable String message,
+    @NotNull Map<String, String> placeholders
+  ) {
     if (player == null || message == null || message.isBlank()) {
       return;
     }
-    PlayerUtils.sendMessage(player, message, UltraDatapacksPlus.lang.getPrefix());
+    String resolved = applyPlaceholders(message, player, placeholders);
+    PlayerUtils.sendMessage(player, resolved, UltraDatapacksPlus.lang.getPrefix());
+  }
+
+  public static void playSound(
+    @Nullable ServerPlayerEntity player,
+    @Nullable String soundId,
+    float volume,
+    float pitch
+  ) {
+    if (player == null || soundId == null || soundId.isBlank()) {
+      return;
+    }
+    Identifier id = Identifier.tryParse(soundId.trim());
+    if (id == null) {
+      UltraDatapacksPlus.LOGGER.warn("Invalid sound identifier '{}' in ActionHook.", soundId);
+      return;
+    }
+    player.playSoundToPlayer(SoundEvent.of(id), SoundCategory.PLAYERS, volume, pitch);
+  }
+
+  public static void executeHook(
+    @Nullable ActionHook hook,
+    @Nullable ServerPlayerEntity player,
+    @NotNull Map<String, String> placeholders
+  ) {
+    if (hook == null || hook.isEmpty()) {
+      return;
+    }
+    if (hook.getChance() <= 0.0 || (hook.getChance() < 1.0 && ThreadLocalRandom.current().nextDouble() >= hook.getChance())) {
+      return;
+    }
+    if (hook.getMessages() != null) {
+      for (String message : hook.getMessages()) {
+        sendMessage(player, message, placeholders);
+      }
+    }
+    if (hook.getSound() != null && !hook.getSound().isBlank()) {
+      playSound(player, hook.getSound(), hook.getSoundVolume(), hook.getSoundPitch());
+    }
+    if (hook.getEconomyReward() > 0.0 && player != null) {
+      depositEconomy(player, hook.getEconomyReward(), hook.getEconomyId(), hook.getCurrency());
+    }
+    runCommands(hook.getCommands(), player, placeholders);
+  }
+
+  public static void executeHooks(
+    @Nullable List<ActionHook> hooks,
+    @Nullable ServerPlayerEntity player,
+    @NotNull Map<String, String> placeholders
+  ) {
+    if (hooks == null || hooks.isEmpty()) {
+      return;
+    }
+    for (ActionHook hook : hooks) {
+      executeHook(hook, player, placeholders);
+    }
+  }
+
+  public static void executeHookWithFallback(
+    @Nullable ActionHook hook,
+    @Nullable String fallbackMessage,
+    @Nullable ServerPlayerEntity player,
+    @NotNull Map<String, String> placeholders
+  ) {
+    if (hook != null && !hook.isEmpty()) {
+      executeHook(hook, player, placeholders);
+      return;
+    }
+    sendMessage(player, fallbackMessage, placeholders);
   }
 
   public static void runCommands(

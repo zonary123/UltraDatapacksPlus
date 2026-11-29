@@ -3,6 +3,7 @@ package com.kingpixel.ultradatapacksplus.modules.fossils;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.kingpixel.ultradatapacksplus.UltraDatapacksPlus;
+import com.kingpixel.ultradatapacksplus.core.RuleEngine;
 import dev.architectury.registry.ReloadListenerRegistry;
 import net.minecraft.resource.Resource;
 import net.minecraft.resource.ResourceManager;
@@ -59,6 +60,7 @@ public final class FossilExtensionRegistry implements SynchronousResourceReloade
           UltraDatapacksPlus.LOGGER.warn("Skipping fossil extension {} with invalid fossil ID '{}'.", entry.getKey(), ext.getFossil());
           continue;
         }
+        RuleEngine.validate(ext.getRules(), "Fossil:" + fossilId);
         EXTENSIONS.put(fossilId, ext);
       } catch (Exception e) {
         UltraDatapacksPlus.LOGGER.error("Failed to load fossil extension {}", entry.getKey(), e);

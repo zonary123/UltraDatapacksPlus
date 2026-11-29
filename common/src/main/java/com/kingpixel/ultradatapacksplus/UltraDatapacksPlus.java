@@ -5,6 +5,7 @@ import com.kingpixel.cobbleutils.util.UtilsFile;
 import com.kingpixel.cobbleutils.util.UtilsLogger;
 import com.kingpixel.ultradatapacksplus.command.CommandTree;
 import com.kingpixel.ultradatapacksplus.config.Config;
+import com.kingpixel.ultradatapacksplus.config.DefaultsConfig;
 import com.kingpixel.ultradatapacksplus.config.Lang;
 import com.kingpixel.ultradatapacksplus.core.ActionExecutor;
 import com.kingpixel.ultradatapacksplus.core.ModuleRegistry;
@@ -39,6 +40,7 @@ public class UltraDatapacksPlus {
 
   public static Config config = new Config();
   public static Lang lang = new Lang();
+  public static DefaultsConfig defaults = new DefaultsConfig();
   public static MinecraftServer server;
   public static final ModuleRegistry moduleRegistry = new ModuleRegistry();
 
@@ -47,6 +49,7 @@ public class UltraDatapacksPlus {
   public static void init() {
     Config.init();
     Lang.init();
+    DefaultsConfig.init();
     UtilsFile.extractWiki(UltraDatapacksPlus.class, getPath());
 
     moduleRegistry.registerAll(
@@ -79,6 +82,7 @@ public class UltraDatapacksPlus {
   public static void reload() {
     Config.init();
     Lang.init();
+    DefaultsConfig.init();
     moduleRegistry.reloadActive();
     UtilsFile.extractWiki(UltraDatapacksPlus.class, getPath());
   }

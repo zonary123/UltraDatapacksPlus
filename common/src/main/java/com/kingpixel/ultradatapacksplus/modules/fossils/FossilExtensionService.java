@@ -3,8 +3,7 @@ package com.kingpixel.ultradatapacksplus.modules.fossils;
 import com.cobblemon.mod.common.api.fossil.Fossil;
 import com.cobblemon.mod.common.api.pokemon.PokemonProperties;
 import com.kingpixel.ultradatapacksplus.UltraDatapacksPlus;
-import com.kingpixel.ultradatapacksplus.core.ActionExecutor;
-import com.kingpixel.ultradatapacksplus.core.ConditionJsonHelper;
+import com.kingpixel.ultradatapacksplus.core.RuleEngine;
 import net.minecraft.server.network.ServerPlayerEntity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -30,7 +29,7 @@ public final class FossilExtensionService {
   }
 
   /**
-   * Validates player conditions and economy cost before extracting a revived fossil.
+   * Validates all gating rules (conditions, cooldowns, economy) before extracting a revived fossil.
    *
    * @return {@code true} if extraction may proceed, {@code false} if denied
    */
@@ -38,30 +37,17 @@ public final class FossilExtensionService {
     @NotNull FossilExtension ext,
     @NotNull ServerPlayerEntity player
   ) {
-    if (!ConditionJsonHelper.check(ext.getParsedConditions(), player, "Fossil:" + ext.getFossil())) {
-      String msg = ext.getDenyMessage() != null && !ext.getDenyMessage().isBlank()
-        ? ext.getDenyMessage()
-        : UltraDatapacksPlus.lang.getFossilConditionDenied();
-      ActionExecutor.sendMessage(player, msg);
-      return false;
-    }
-
-    if (ext.getEconomyCost() > 0.0) {
-      boolean charged = ActionExecutor.chargeEconomy(player, ext.getEconomyCost(), ext.getEconomyId(), ext.getCurrency());
-      if (!charged) {
-        String msg = UltraDatapacksPlus.lang.getFossilInsufficientFunds()
-          .replace("%cost%", String.valueOf(ext.getEconomyCost()))
-          .replace("%currency%", ext.getCurrency() != null ? ext.getCurrency() : "");
-        ActionExecutor.sendMessage(player, msg);
-        return false;
-      }
-    }
-
-    return true;
+    String fossilId = ext.getFossil() != null ? ext.getFossil() : "";
+    return RuleEngine.checkPreconditions(
+      ext.getRules(),
+      player,
+      "Fossil:" + fossilId,
+      Map.of("%fossil%", fossilId)
+    );
   }
 
   /**
-   * Rolls the configured failure chance and triggers failure feedback/commands if failed.
+   * Evaluates all {@code fail_chance} rules and executes {@code onFail} (or defaults) if triggered.
    *
    * @return {@code true} if revival failed
    */
@@ -69,18 +55,12 @@ public final class FossilExtensionService {
     @NotNull FossilExtension ext,
     @NotNull ServerPlayerEntity player
   ) {
-    if (ext.getFailChance() <= 0.0) {
-      return false;
-    }
-    if (ThreadLocalRandom.current().nextDouble() >= ext.getFailChance()) {
-      return false;
-    }
-    String msg = ext.getFailMessage() != null && !ext.getFailMessage().isBlank()
-      ? ext.getFailMessage()
-      : UltraDatapacksPlus.lang.getFossilRevivalFailed();
-    ActionExecutor.sendMessage(player, msg);
-    ActionExecutor.runCommands(ext.getFailCommands(), player, Map.of("%fossil%", ext.getFossil()));
-    return true;
+    String fossilId = ext.getFossil() != null ? ext.getFossil() : "";
+    return RuleEngine.rollFailures(
+      ext.getRules(),
+      player,
+      Map.of("%fossil%", fossilId)
+    );
   }
 
   /**
@@ -121,17 +101,18 @@ public final class FossilExtensionService {
   }
 
   /**
-   * Runs post-revival commands on successful fossil extraction.
+   * Executes all {@code on_success} rules on successful fossil extraction.
    */
   public static void runSuccessActions(
     @NotNull FossilExtension ext,
     @NotNull ServerPlayerEntity player,
     @NotNull String pokemonName
   ) {
-    ActionExecutor.runCommands(
-      ext.getCommands(),
+    String fossilId = ext.getFossil() != null ? ext.getFossil() : "";
+    RuleEngine.runSuccessHooks(
+      ext.getRules(),
       player,
-      Map.of("%fossil%", ext.getFossil(), "%pokemon%", pokemonName)
+      Map.of("%fossil%", fossilId, "%pokemon%", pokemonName)
     );
   }
 }

@@ -23,6 +23,7 @@ public class Lang {
   private String fossilInsufficientFunds = "&cYou do not have enough funds (%cost% %currency%) to revive this fossil.";
   private String fossilRevivalFailed = "&cThe fossil revival failed and the specimen could not be recovered!";
   private String interactionConditionDenied = "&cYou do not meet the requirements to perform this interaction.";
+  private String interactionInsufficientFunds = "&cYou do not have enough funds (%cost% %currency%) to perform this interaction.";
   private String interactionOnCooldown = "&eYou must wait &f%seconds%s &ebefore doing this again.";
 
   public static void init() {
