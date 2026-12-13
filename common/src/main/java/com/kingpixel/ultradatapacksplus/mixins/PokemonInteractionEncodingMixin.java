@@ -4,7 +4,6 @@ import com.cobblemon.mod.common.api.pokemon.requirement.Requirement;
 import com.cobblemon.mod.common.pokemon.adapters.CobblemonRequirementAdapter;
 import com.cobblemon.mod.common.pokemon.requirements.LevelRequirement;
 import com.kingpixel.ultradatapacksplus.modules.requirements.UltraRequirementMarker;
-import net.minecraft.network.PacketByteBuf;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -20,7 +19,7 @@ public abstract class PokemonInteractionEncodingMixin {
   private static final LevelRequirement SAFE_CLIENT_FALLBACK = new LevelRequirement();
 
   @ModifyVariable(method = "encode", at = @At("HEAD"), argsOnly = true)
-  private Requirement udp$replaceCustomRequirementForClientWire(Requirement requirement, PacketByteBuf buffer) {
+  private Requirement udp$replaceCustomRequirementForClientWire(Requirement requirement) {
     if (requirement instanceof UltraRequirementMarker) {
       return SAFE_CLIENT_FALLBACK;
     }

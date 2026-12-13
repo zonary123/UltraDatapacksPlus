@@ -29,6 +29,9 @@ public final class BaitsModule implements DatapackModule {
   public static final Identifier SHINY_CHANCE = Identifier.of(UltraDatapacksPlus.MOD_ID, "shiny_chance");
   public static final Identifier ADD_ASPECT = Identifier.of(UltraDatapacksPlus.MOD_ID, "add_aspect");
 
+  private static final float MIN_SCALE = 0.1f;
+  private static final float MAX_SCALE = 10.0f;
+
   @Override
   public String getId() {
     return "baits";
@@ -59,68 +62,103 @@ public final class BaitsModule implements DatapackModule {
   }
 
   private Unit applyForceHiddenAbility(PokemonEntity entity, SpawnBait.Effect effect) {
-    if (!rollChance(effect.getChance())) {
+    if (!canExecute(entity, effect) || !rollChance(effect.getChance())) {
       return Unit.INSTANCE;
     }
-    Pokemon pokemon = entity.getPokemon();
-    for (PotentialAbility potential : pokemon.getForm().getAbilities()) {
-      if (potential instanceof HiddenAbility) {
-        pokemon.updateAbility(potential.getTemplate().create(true, potential.getPriority()));
-        break;
+    try {
+      Pokemon pokemon = entity.getPokemon();
+      for (PotentialAbility potential : pokemon.getForm().getAbilities()) {
+        if (potential instanceof HiddenAbility) {
+          pokemon.updateAbility(potential.getTemplate().create(true, potential.getPriority()));
+          break;
+        }
       }
+    } catch (Exception e) {
+      UltraDatapacksPlus.LOGGER.error("Failed applying bait effect '{}'", FORCE_HIDDEN_ABILITY, e);
     }
     return Unit.INSTANCE;
   }
 
   private Unit applyScaleModifier(PokemonEntity entity, SpawnBait.Effect effect) {
-    if (!rollChance(effect.getChance())) {
+    if (!canExecute(entity, effect) || !rollChance(effect.getChance())) {
       return Unit.INSTANCE;
     }
-    double multiplier = effect.getValue();
-    if (multiplier > 0.0) {
-      Pokemon pokemon = entity.getPokemon();
-      pokemon.setScaleModifier((float) (pokemon.getScaleModifier() * multiplier));
+    try {
+      double multiplier = effect.getValue();
+      if (Double.isFinite(multiplier) && multiplier > 0.0) {
+        Pokemon pokemon = entity.getPokemon();
+        float nextScale = (float) (pokemon.getScaleModifier() * multiplier);
+        pokemon.setScaleModifier(Math.max(MIN_SCALE, Math.min(MAX_SCALE, nextScale)));
+      }
+    } catch (Exception e) {
+      UltraDatapacksPlus.LOGGER.error("Failed applying bait effect '{}'", SCALE_MODIFIER, e);
     }
     return Unit.INSTANCE;
   }
 
   private Unit applyBonusLevels(PokemonEntity entity, SpawnBait.Effect effect) {
-    if (!rollChance(effect.getChance())) {
+    if (!canExecute(entity, effect) || !rollChance(effect.getChance())) {
       return Unit.INSTANCE;
     }
-    int bonus = (int) Math.round(effect.getValue());
-    if (bonus != 0) {
-      Pokemon pokemon = entity.getPokemon();
-      int targetLevel = Math.max(1, Math.min(100, pokemon.getLevel() + bonus));
-      pokemon.setLevel(targetLevel);
+    try {
+      double rawValue = effect.getValue();
+      if (Double.isFinite(rawValue)) {
+        int bonus = (int) Math.round(rawValue);
+        if (bonus != 0) {
+          Pokemon pokemon = entity.getPokemon();
+          int targetLevel = Math.max(1, Math.min(100, pokemon.getLevel() + bonus));
+          pokemon.setLevel(targetLevel);
+        }
+      }
+    } catch (Exception e) {
+      UltraDatapacksPlus.LOGGER.error("Failed applying bait effect '{}'", BONUS_LEVELS, e);
     }
     return Unit.INSTANCE;
   }
 
   private Unit applyShinyChance(PokemonEntity entity, SpawnBait.Effect effect) {
-    if (rollChance(effect.getChance())) {
+    if (!canExecute(entity, effect) || !rollChance(effect.getChance())) {
+      return Unit.INSTANCE;
+    }
+    try {
       entity.getPokemon().setShiny(true);
+    } catch (Exception e) {
+      UltraDatapacksPlus.LOGGER.error("Failed applying bait effect '{}'", SHINY_CHANCE, e);
     }
     return Unit.INSTANCE;
   }
 
   private Unit applyAddAspect(PokemonEntity entity, SpawnBait.Effect effect) {
-    if (!rollChance(effect.getChance()) || effect.getSubcategory() == null) {
+    if (!canExecute(entity, effect) || !rollChance(effect.getChance()) || effect.getSubcategory() == null) {
       return Unit.INSTANCE;
     }
-    String aspect = effect.getSubcategory().getPath();
-    if (aspect == null || aspect.isBlank()) {
-      return Unit.INSTANCE;
+    try {
+      String aspect = effect.getSubcategory().getPath();
+      if (aspect == null || aspect.isBlank()) {
+        return Unit.INSTANCE;
+      }
+      Pokemon pokemon = entity.getPokemon();
+      Set<String> forced = new HashSet<>(pokemon.getForcedAspects());
+      forced.add(aspect);
+      pokemon.setForcedAspects(forced);
+    } catch (Exception e) {
+      UltraDatapacksPlus.LOGGER.error("Failed applying bait effect '{}'", ADD_ASPECT, e);
     }
-    Pokemon pokemon = entity.getPokemon();
-    Set<String> forced = new HashSet<>(pokemon.getForcedAspects());
-    forced.add(aspect);
-    pokemon.setForcedAspects(forced);
     return Unit.INSTANCE;
   }
 
+  private static boolean canExecute(PokemonEntity entity, SpawnBait.Effect effect) {
+    return UltraDatapacksPlus.config.getModules().isBaits()
+      && entity != null
+      && entity.getPokemon() != null
+      && effect != null;
+  }
+
   private static boolean rollChance(double chance) {
-    if (chance <= 0.0) {
+    if (!Double.isFinite(chance) || chance <= 0.0) {
+      return true;
+    }
+    if (chance >= 1.0) {
       return true;
     }
     return ThreadLocalRandom.current().nextDouble() < chance;

@@ -17,16 +17,26 @@ public class Config {
   private boolean debug = false;
   private String lang = "en";
   private List<String> commands = List.of("ultradatapacksplus", "udp");
+  private CalendarConfig calendar = new CalendarConfig();
   private ModulesConfig modules = new ModulesConfig();
+
+  @Data
+  public static class CalendarConfig {
+    private int daysPerMonth = 30;
+    private int monthsPerYear = 12;
+  }
 
   @Data
   public static class ModulesConfig {
     private boolean tmObtainMethods = true;
     private boolean fossils = true;
     private boolean spawning = true;
+    private boolean spawnRules = true;
+    private boolean drops = true;
     private boolean interactions = true;
     private boolean baits = true;
     private boolean requirements = true;
+    private boolean dialogues = true;
     private boolean molang = true;
     private boolean berries = true;
   }
@@ -49,6 +59,9 @@ public class Config {
     }
     if (UltraDatapacksPlus.config.getModules() == null) {
       UltraDatapacksPlus.config.setModules(new ModulesConfig());
+    }
+    if (UltraDatapacksPlus.config.getCalendar() == null) {
+      UltraDatapacksPlus.config.setCalendar(new CalendarConfig());
     }
     save();
   }

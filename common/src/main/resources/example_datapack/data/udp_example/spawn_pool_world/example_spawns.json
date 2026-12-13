@@ -1,0 +1,24 @@
+{
+  "enabled": true,
+  "neededInstalledMods": [],
+  "neededUninstalledMods": [],
+  "spawns": [
+    {
+      "id": "udp_example_weekend_gastly",
+      "pokemon": "gastly lvl=10-20",
+      "presets": ["natural"],
+      "type": "pokemon",
+      "context": "grounded",
+      "bucket": "uncommon",
+      "weight": 5.0,
+      "condition": {
+        "ultraDaysOfWeek": ["FRIDAY", "SATURDAY", "SUNDAY"],
+        "ultraMinecraftMonths": [10, 11, 12],
+        "ultraPlayerRadius": 48.0,
+        "ultraConditions": [
+          { "type": "PERMISSION", "permission": "udp.example.spawn" }
+        ]
+      }
+    }
+  ]
+}

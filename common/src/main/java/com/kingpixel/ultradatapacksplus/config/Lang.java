@@ -18,6 +18,10 @@ public class Lang {
   private String statusEntry = " &7- &f%module%&7: %state%";
   private String stateEnabled = "&aENABLED";
   private String stateDisabled = "&cDISABLED";
+  private String moduleToggled = "&aModule &f%module% &ais now %state%&a.";
+  private String moduleNotFound = "&cUnknown module '&f%module%&c'. Available: &f%available%";
+  private String exampleExportSuccess = "&aExported example datapack (&f%files% files&a) to &f%path%&a. Run &f/reload &ato load it!";
+  private String exampleExportFailed = "&cFailed to export example datapack: &f%error%";
   private String noPermission = "&cYou do not have permission to use this command.";
   private String fossilConditionDenied = "&cYou do not meet the requirements to revive this fossil.";
   private String fossilInsufficientFunds = "&cYou do not have enough funds (%cost% %currency%) to revive this fossil.";

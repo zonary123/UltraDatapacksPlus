@@ -37,30 +37,31 @@ public class CommandInteractionEffect implements InteractionEffect {
 
   @Override
   public void applyEffect(@NotNull PokemonEntity pokemon, @NotNull ServerPlayerEntity player) {
-    if (!UltraDatapacksPlus.config.getModules().isInteractions()) {
+    if (!UltraDatapacksPlus.config.getModules().isInteractions() || pokemon.getPokemon() == null) {
       return;
     }
-    String species = pokemon.getPokemon().getSpecies().getName();
-    String context = ID + ":" + species.toLowerCase();
-    if (!validated) {
-      validated = true;
-      RuleEngine.validate(rules, context);
-    }
+    try {
+      String species = pokemon.getPokemon().getSpecies().getName();
+      String context = ID + ":" + species.toLowerCase();
+      if (!validated) {
+        validated = true;
+        RuleEngine.validate(rules, context);
+      }
 
-    Map<String, String> placeholders = Map.of(
-      "%pokemon%", species,
-      "%species%", species.toLowerCase(),
-      "%uuid%", pokemon.getPokemon().getUuid().toString()
-    );
+      Map<String, String> placeholders = Map.of(
+        "%pokemon%", species,
+        "%species%", species.toLowerCase(),
+        "%uuid%", pokemon.getPokemon().getUuid().toString()
+      );
 
-    if (!RuleEngine.checkPreconditions(rules, player, context, placeholders)) {
-      return;
-    }
-    if (RuleEngine.rollFailures(rules, player, placeholders)) {
-      return;
-    }
+      if (RuleEngine.evaluate(rules, player, context, placeholders) != RuleEngine.EvaluationResult.PASSED) {
+        return;
+      }
 
-    ActionExecutor.runCommands(commands, player, placeholders);
-    RuleEngine.runSuccessHooks(rules, player, placeholders);
+      ActionExecutor.runCommands(commands, player, placeholders);
+      RuleEngine.runSuccessHooks(rules, player, placeholders);
+    } catch (Exception e) {
+      UltraDatapacksPlus.LOGGER.error("Error applying interaction effect '{}'", ID, e);
+    }
   }
 }

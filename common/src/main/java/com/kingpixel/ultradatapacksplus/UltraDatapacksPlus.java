@@ -8,14 +8,18 @@ import com.kingpixel.ultradatapacksplus.config.Config;
 import com.kingpixel.ultradatapacksplus.config.DefaultsConfig;
 import com.kingpixel.ultradatapacksplus.config.Lang;
 import com.kingpixel.ultradatapacksplus.core.ActionExecutor;
+import com.kingpixel.ultradatapacksplus.core.DateCache;
 import com.kingpixel.ultradatapacksplus.core.ModuleRegistry;
 import com.kingpixel.ultradatapacksplus.modules.baits.BaitsModule;
 import com.kingpixel.ultradatapacksplus.modules.berries.BerriesModule;
+import com.kingpixel.ultradatapacksplus.modules.dialogues.DialoguesModule;
+import com.kingpixel.ultradatapacksplus.modules.drops.DropsModule;
 import com.kingpixel.ultradatapacksplus.modules.fossils.FossilsModule;
 import com.kingpixel.ultradatapacksplus.modules.interactions.InteractionsModule;
 import com.kingpixel.ultradatapacksplus.modules.molang.MoLangModule;
 import com.kingpixel.ultradatapacksplus.modules.requirements.RequirementsModule;
 import com.kingpixel.ultradatapacksplus.modules.spawning.SpawningModule;
+import com.kingpixel.ultradatapacksplus.modules.spawnrules.SpawnRulesModule;
 import com.kingpixel.ultradatapacksplus.modules.tm.TMObtainMethodModule;
 import dev.architectury.event.events.common.CommandRegistrationEvent;
 import dev.architectury.event.events.common.LifecycleEvent;
@@ -57,9 +61,12 @@ public class UltraDatapacksPlus {
             new TMObtainMethodModule(),
             new FossilsModule(),
             new SpawningModule(),
+            new SpawnRulesModule(),
+            new DropsModule(),
             new InteractionsModule(),
             new BaitsModule(),
             new RequirementsModule(),
+            new DialoguesModule(),
             new MoLangModule(),
             new BerriesModule()),
         config.getModules());
@@ -74,16 +81,18 @@ public class UltraDatapacksPlus {
     });
 
     LOGGER.info(
-        "{} initialized with {} active datapack module(s).",
+        "{} initialized ({} / {} modules active).",
         MOD_NAME,
-        moduleRegistry.getActiveCount());
+        moduleRegistry.getActiveCount(),
+        moduleRegistry.getStatuses().size());
   }
 
   public static void reload() {
     Config.init();
     Lang.init();
     DefaultsConfig.init();
-    moduleRegistry.reloadActive();
+    DateCache.refresh();
+    moduleRegistry.reload(config.getModules());
     UtilsFile.extractWiki(UltraDatapacksPlus.class, getPath());
   }
 

@@ -2,16 +2,16 @@ package com.kingpixel.ultradatapacksplus.core;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.kingpixel.cobbleutils.Model.AdvancedItemChance;
 import com.kingpixel.cobbleutils.Model.EconomyUse;
+import com.kingpixel.cobbleutils.Model.Particle;
+import com.kingpixel.cobbleutils.Model.Sound;
 import com.kingpixel.cobbleutils.api.EconomyApi;
 import com.kingpixel.cobbleutils.util.PlayerUtils;
 import com.kingpixel.ultradatapacksplus.UltraDatapacksPlus;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -23,8 +23,9 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Shared execution service for server-side datapack actions: commands, messages,
- * CobbleUtils economy operations, and per-key cooldown tracking.
+ * Shared execution service for server-side datapack actions backed by CobbleUtils:
+ * messages, commands, {@link Sound}, {@link Particle}, {@link AdvancedItemChance} rewards,
+ * {@link EconomyUse} operations, and per-key cooldown tracking.
  */
 public final class ActionExecutor {
 
@@ -48,25 +49,45 @@ public final class ActionExecutor {
     if (player == null || message == null || message.isBlank()) {
       return;
     }
-    String resolved = applyPlaceholders(message, player, placeholders);
-    PlayerUtils.sendMessage(player, resolved, UltraDatapacksPlus.lang.getPrefix());
+    try {
+      String resolved = applyPlaceholders(message, player, placeholders);
+      PlayerUtils.sendMessage(player, resolved, UltraDatapacksPlus.lang.getPrefix());
+    } catch (Exception e) {
+      UltraDatapacksPlus.LOGGER.error("Failed sending message to player '{}'", player.getName().getString(), e);
+    }
   }
 
-  public static void playSound(
-    @Nullable ServerPlayerEntity player,
-    @Nullable String soundId,
-    float volume,
-    float pitch
-  ) {
-    if (player == null || soundId == null || soundId.isBlank()) {
+  public static void playSound(@Nullable ServerPlayerEntity player, @Nullable Sound sound) {
+    if (player == null || sound == null || sound.getSound() == null || sound.getSound().isBlank()) {
       return;
     }
-    Identifier id = Identifier.tryParse(soundId.trim());
-    if (id == null) {
-      UltraDatapacksPlus.LOGGER.warn("Invalid sound identifier '{}' in ActionHook.", soundId);
+    try {
+      sound.start(player);
+    } catch (Exception e) {
+      UltraDatapacksPlus.LOGGER.error("Failed playing CobbleUtils Sound '{}' for player '{}'", sound.getSound(), player.getName().getString(), e);
+    }
+  }
+
+  public static void spawnParticle(@Nullable ServerPlayerEntity player, @Nullable Particle particle) {
+    if (player == null || particle == null || particle.getParticle() == null || particle.getParticle().isBlank()) {
       return;
     }
-    player.playSoundToPlayer(SoundEvent.of(id), SoundCategory.PLAYERS, volume, pitch);
+    try {
+      particle.sendParticles(player, player);
+    } catch (Exception e) {
+      UltraDatapacksPlus.LOGGER.error("Failed spawning CobbleUtils Particle '{}' for player '{}'", particle.getParticle(), player.getName().getString(), e);
+    }
+  }
+
+  public static void giveRewards(@Nullable ServerPlayerEntity player, @Nullable AdvancedItemChance rewards) {
+    if (player == null || rewards == null) {
+      return;
+    }
+    try {
+      rewards.giveRewards(player);
+    } catch (Exception e) {
+      UltraDatapacksPlus.LOGGER.error("Failed giving CobbleUtils AdvancedItemChance rewards to player '{}'", player.getName().getString(), e);
+    }
   }
 
   public static void executeHook(
@@ -85,39 +106,13 @@ public final class ActionExecutor {
         sendMessage(player, message, placeholders);
       }
     }
-    if (hook.getSound() != null && !hook.getSound().isBlank()) {
-      playSound(player, hook.getSound(), hook.getSoundVolume(), hook.getSoundPitch());
-    }
+    playSound(player, hook.getParsedSound());
+    spawnParticle(player, hook.getParsedParticle());
+    giveRewards(player, hook.getParsedRewards());
     if (hook.getEconomyReward() > 0.0 && player != null) {
-      depositEconomy(player, hook.getEconomyReward(), hook.getEconomyId(), hook.getCurrency());
+      depositEconomy(player, hook.getEconomyReward(), hook.getResolvedEconomy());
     }
     runCommands(hook.getCommands(), player, placeholders);
-  }
-
-  public static void executeHooks(
-    @Nullable List<ActionHook> hooks,
-    @Nullable ServerPlayerEntity player,
-    @NotNull Map<String, String> placeholders
-  ) {
-    if (hooks == null || hooks.isEmpty()) {
-      return;
-    }
-    for (ActionHook hook : hooks) {
-      executeHook(hook, player, placeholders);
-    }
-  }
-
-  public static void executeHookWithFallback(
-    @Nullable ActionHook hook,
-    @Nullable String fallbackMessage,
-    @Nullable ServerPlayerEntity player,
-    @NotNull Map<String, String> placeholders
-  ) {
-    if (hook != null && !hook.isEmpty()) {
-      executeHook(hook, player, placeholders);
-      return;
-    }
-    sendMessage(player, fallbackMessage, placeholders);
   }
 
   public static void runCommands(
@@ -154,17 +149,51 @@ public final class ActionExecutor {
     }
   }
 
+  public static boolean chargeEconomy(@NotNull ServerPlayerEntity player, double amount, @NotNull EconomyUse economy) {
+    if (!Double.isFinite(amount) || amount <= 0.0) {
+      return true;
+    }
+    try {
+      return EconomyApi.hasEnoughMoney(player.getUuid(), BigDecimal.valueOf(amount), economy, true);
+    } catch (Exception e) {
+      UltraDatapacksPlus.LOGGER.error(
+        "Failed charging economy ({} {} via '{}') for player '{}'",
+        amount,
+        economy.getCurrency(),
+        economy.getEconomyId(),
+        player.getName().getString(),
+        e
+      );
+      return false;
+    }
+  }
+
   public static boolean chargeEconomy(
     @NotNull ServerPlayerEntity player,
     double amount,
     @Nullable String economyId,
     @Nullable String currency
   ) {
-    if (amount <= 0.0) {
+    return chargeEconomy(player, amount, buildEconomyUse(economyId, currency));
+  }
+
+  public static boolean hasEconomy(@NotNull ServerPlayerEntity player, double amount, @NotNull EconomyUse economy) {
+    if (!Double.isFinite(amount) || amount <= 0.0) {
       return true;
     }
-    EconomyUse economy = buildEconomyUse(economyId, currency);
-    return EconomyApi.hasEnoughMoney(player.getUuid(), BigDecimal.valueOf(amount), economy, true);
+    try {
+      return EconomyApi.hasEnoughMoney(player.getUuid(), BigDecimal.valueOf(amount), economy, false);
+    } catch (Exception e) {
+      UltraDatapacksPlus.LOGGER.error(
+        "Failed checking economy balance ({} {} via '{}') for player '{}'",
+        amount,
+        economy.getCurrency(),
+        economy.getEconomyId(),
+        player.getName().getString(),
+        e
+      );
+      return false;
+    }
   }
 
   public static boolean hasEconomy(
@@ -173,11 +202,26 @@ public final class ActionExecutor {
     @Nullable String economyId,
     @Nullable String currency
   ) {
-    if (amount <= 0.0) {
+    return hasEconomy(player, amount, buildEconomyUse(economyId, currency));
+  }
+
+  public static boolean depositEconomy(@NotNull ServerPlayerEntity player, double amount, @NotNull EconomyUse economy) {
+    if (!Double.isFinite(amount) || amount <= 0.0) {
       return true;
     }
-    EconomyUse economy = buildEconomyUse(economyId, currency);
-    return EconomyApi.hasEnoughMoney(player.getUuid(), BigDecimal.valueOf(amount), economy, false);
+    try {
+      return EconomyApi.addMoney(player.getUuid(), BigDecimal.valueOf(amount), economy);
+    } catch (Exception e) {
+      UltraDatapacksPlus.LOGGER.error(
+        "Failed depositing economy ({} {} via '{}') for player '{}'",
+        amount,
+        economy.getCurrency(),
+        economy.getEconomyId(),
+        player.getName().getString(),
+        e
+      );
+      return false;
+    }
   }
 
   public static boolean depositEconomy(
@@ -186,11 +230,7 @@ public final class ActionExecutor {
     @Nullable String economyId,
     @Nullable String currency
   ) {
-    if (amount <= 0.0) {
-      return true;
-    }
-    EconomyUse economy = buildEconomyUse(economyId, currency);
-    return EconomyApi.addMoney(player.getUuid(), BigDecimal.valueOf(amount), economy);
+    return depositEconomy(player, amount, buildEconomyUse(economyId, currency));
   }
 
   public static long getRemainingCooldownSeconds(@NotNull String key) {

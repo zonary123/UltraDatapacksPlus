@@ -4,6 +4,7 @@ import com.cobblemon.mod.common.api.pokemon.requirement.Requirement;
 import com.cobblemon.mod.common.pokemon.Pokemon;
 import com.google.gson.JsonElement;
 import com.kingpixel.cobbleutils.Model.conditions.Condition;
+import com.kingpixel.ultradatapacksplus.UltraDatapacksPlus;
 import com.kingpixel.ultradatapacksplus.core.ConditionJsonHelper;
 import lombok.Getter;
 import lombok.Setter;
@@ -29,13 +30,21 @@ public class ConditionRequirement implements Requirement, UltraRequirementMarker
 
   @Override
   public boolean check(@NotNull Pokemon pokemon) {
-    ServerPlayerEntity owner = pokemon.getOwnerPlayer();
-    if (owner == null) {
+    if (!UltraDatapacksPlus.config.getModules().isRequirements()) {
+      return true;
+    }
+    try {
+      ServerPlayerEntity owner = pokemon.getOwnerPlayer();
+      if (owner == null) {
+        return false;
+      }
+      if (parsedConditions == null) {
+        parsedConditions = ConditionJsonHelper.parse(conditions, "ConditionRequirement");
+      }
+      return ConditionJsonHelper.check(parsedConditions, owner, "ConditionRequirement");
+    } catch (Exception e) {
+      UltraDatapacksPlus.LOGGER.error("Error evaluating ConditionRequirement.", e);
       return false;
     }
-    if (parsedConditions == null) {
-      parsedConditions = ConditionJsonHelper.parse(conditions, "ConditionRequirement");
-    }
-    return ConditionJsonHelper.check(parsedConditions, owner, "ConditionRequirement");
   }
 }

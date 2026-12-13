@@ -1,0 +1,52 @@
+{
+  "speakers": {
+    "guide": {
+      "name": "Ultra Guide",
+      "face": "player"
+    }
+  },
+  "pages": [
+    {
+      "id": "greeting",
+      "speaker": "guide",
+      "lines": [
+        "Welcome! Current Minecraft month is active — want to test UltraDatapacksPlus?"
+      ],
+      "input": {
+        "type": "option",
+        "vertical": false,
+        "options": [
+          {
+            "text": "Claim Daily Reward",
+            "value": "claim",
+            "isVisible": {
+              "type": "ultradatapacksplus:condition",
+              "conditions": [
+                { "type": "PERMISSION", "permission": "udp.example.dialogue" }
+              ]
+            },
+            "action": {
+              "type": "ultradatapacksplus:action",
+              "id": "example_daily_claim",
+              "rules": [
+                {
+                  "type": "cooldown",
+                  "duration": "10m",
+                  "key": "udp_example_dialogue_claim"
+                },
+                {
+                  "type": "on_success",
+                  "onSuccess": {
+                    "messages": ["&aDaily dialogue reward claimed!"],
+                    "commands": ["give %player% minecraft:diamond 1"],
+                    "sound": "minecraft:entity.player.levelup"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

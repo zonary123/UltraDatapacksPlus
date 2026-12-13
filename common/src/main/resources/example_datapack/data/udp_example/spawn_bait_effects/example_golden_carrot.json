@@ -1,0 +1,28 @@
+{
+  "item": "minecraft:golden_carrot",
+  "effects": [
+    {
+      "type": "ultradatapacksplus:shiny_chance",
+      "chance": 0.05
+    },
+    {
+      "type": "ultradatapacksplus:force_hidden_ability",
+      "chance": 0.25
+    },
+    {
+      "type": "ultradatapacksplus:bonus_levels",
+      "chance": 0.5,
+      "value": 5
+    },
+    {
+      "type": "ultradatapacksplus:scale_modifier",
+      "chance": 0.25,
+      "value": 1.25
+    },
+    {
+      "type": "ultradatapacksplus:add_aspect",
+      "chance": 1.0,
+      "subcategory": "ultradatapacksplus:golden"
+    }
+  ]
+}

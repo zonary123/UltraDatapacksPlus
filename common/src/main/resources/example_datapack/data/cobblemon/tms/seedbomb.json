@@ -1,0 +1,16 @@
+{
+  "moveName": "seedbomb",
+  "type": "grass",
+  "recipe": [
+    { "item": "minecraft:iron_ingot", "count": 5 }
+  ],
+  "obtainMethods": [
+    {
+      "variant": "ultradatapacksplus:condition",
+      "passive": false,
+      "conditions": [
+        { "type": "PERMISSION", "permission": "udp.example.tm.seedbomb" }
+      ]
+    }
+  ]
+}

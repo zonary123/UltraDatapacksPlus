@@ -29,36 +29,17 @@ public final class FossilExtensionService {
   }
 
   /**
-   * Validates all gating rules (conditions, cooldowns, economy) before extracting a revived fossil.
-   *
-   * @return {@code true} if extraction may proceed, {@code false} if denied
+   * Evaluates all gating and failure rules transactionally before extracting a revived fossil.
    */
-  public static boolean checkAndChargePlayer(
+  public static RuleEngine.EvaluationResult evaluateExtraction(
     @NotNull FossilExtension ext,
     @NotNull ServerPlayerEntity player
   ) {
     String fossilId = ext.getFossil() != null ? ext.getFossil() : "";
-    return RuleEngine.checkPreconditions(
+    return RuleEngine.evaluate(
       ext.getRules(),
       player,
       "Fossil:" + fossilId,
-      Map.of("%fossil%", fossilId)
-    );
-  }
-
-  /**
-   * Evaluates all {@code fail_chance} rules and executes {@code onFail} (or defaults) if triggered.
-   *
-   * @return {@code true} if revival failed
-   */
-  public static boolean rollFailure(
-    @NotNull FossilExtension ext,
-    @NotNull ServerPlayerEntity player
-  ) {
-    String fossilId = ext.getFossil() != null ? ext.getFossil() : "";
-    return RuleEngine.rollFailures(
-      ext.getRules(),
-      player,
       Map.of("%fossil%", fossilId)
     );
   }
@@ -94,7 +75,17 @@ public final class FossilExtensionService {
       }
       cumulative += entry.getWeight();
       if (roll < cumulative) {
-        return PokemonProperties.Companion.parse(entry.getProperties());
+        try {
+          return PokemonProperties.Companion.parse(entry.getProperties());
+        } catch (Exception e) {
+          UltraDatapacksPlus.LOGGER.error(
+            "Invalid PokemonProperties '{}' in fossil extension '{}'; falling back to default result.",
+            entry.getProperties(),
+            ext.getFossil(),
+            e
+          );
+          return fallback;
+        }
       }
     }
     return fallback;

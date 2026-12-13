@@ -1,0 +1,36 @@
+{
+  "grouping": "udp_example:pet_reward",
+  "requirements": [
+    {
+      "variant": "ultradatapacksplus:permission",
+      "permission": "udp.example.interact",
+      "level": 2
+    }
+  ],
+  "effects": [
+    {
+      "variant": "ultradatapacksplus:command",
+      "commands": [
+        "give %player% minecraft:emerald 1"
+      ],
+      "rules": [
+        {
+          "type": "cooldown",
+          "duration": "1m",
+          "key": "udp_example_pet"
+        },
+        {
+          "type": "on_success",
+          "onSuccess": {
+            "messages": ["&a%pokemon% gave you an emerald!"],
+            "sound": "minecraft:entity.experience_orb.pickup"
+          }
+        }
+      ]
+    },
+    {
+      "variant": "ultradatapacksplus:pokemon_modify",
+      "addFriendship": 5
+    }
+  ]
+}

@@ -38,6 +38,9 @@ public class PermissionObtainMethod extends BaseObtainMethod {
 
   @Override
   public boolean matches(@NotNull ServerPlayerEntity player) {
+    if (!UltraDatapacksPlus.config.getModules().isTmObtainMethods()) {
+      return false;
+    }
     try {
       if (permission == null || permission.isEmpty()) {
         return true;

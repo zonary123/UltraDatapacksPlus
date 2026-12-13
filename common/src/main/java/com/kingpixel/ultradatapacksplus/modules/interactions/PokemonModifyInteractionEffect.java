@@ -32,27 +32,31 @@ public class PokemonModifyInteractionEffect implements InteractionEffect {
 
   @Override
   public void applyEffect(@NotNull PokemonEntity pokemonEntity, @NotNull ServerPlayerEntity player) {
-    if (!UltraDatapacksPlus.config.getModules().isInteractions()) {
+    if (!UltraDatapacksPlus.config.getModules().isInteractions() || pokemonEntity.getPokemon() == null) {
       return;
     }
-    Pokemon pokemon = pokemonEntity.getPokemon();
-    if (setShiny != null) {
-      pokemon.setShiny(setShiny);
-    }
-    if (scaleModifier != null && scaleModifier > 0.0f) {
-      pokemon.setScaleModifier(scaleModifier);
-    }
-    if (addFriendship != null && addFriendship != 0) {
-      pokemon.incrementFriendship(addFriendship, true);
-    }
-    if (addLevels != null && addLevels != 0) {
-      int nextLevel = Math.max(1, Math.min(100, pokemon.getLevel() + addLevels));
-      pokemon.setLevel(nextLevel);
-    }
-    if (addAspects != null && !addAspects.isEmpty()) {
-      Set<String> merged = new HashSet<>(pokemon.getForcedAspects());
-      merged.addAll(addAspects);
-      pokemon.setForcedAspects(merged);
+    try {
+      Pokemon pokemon = pokemonEntity.getPokemon();
+      if (setShiny != null) {
+        pokemon.setShiny(setShiny);
+      }
+      if (scaleModifier != null && Float.isFinite(scaleModifier) && scaleModifier > 0.0f) {
+        pokemon.setScaleModifier(Math.max(0.1f, Math.min(10.0f, scaleModifier)));
+      }
+      if (addFriendship != null && addFriendship != 0) {
+        pokemon.incrementFriendship(addFriendship, true);
+      }
+      if (addLevels != null && addLevels != 0) {
+        int nextLevel = Math.max(1, Math.min(100, pokemon.getLevel() + addLevels));
+        pokemon.setLevel(nextLevel);
+      }
+      if (addAspects != null && !addAspects.isEmpty()) {
+        Set<String> merged = new HashSet<>(pokemon.getForcedAspects());
+        merged.addAll(addAspects);
+        pokemon.setForcedAspects(merged);
+      }
+    } catch (Exception e) {
+      UltraDatapacksPlus.LOGGER.error("Error applying interaction effect '{}'", ID, e);
     }
   }
 }

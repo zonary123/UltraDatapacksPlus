@@ -1,5 +1,6 @@
 package com.kingpixel.ultradatapacksplus.core;
 
+import com.kingpixel.cobbleutils.Model.EconomyUse;
 import com.kingpixel.ultradatapacksplus.UltraDatapacksPlus;
 import net.minecraft.server.network.ServerPlayerEntity;
 import org.jetbrains.annotations.NotNull;
@@ -12,10 +13,17 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Shared rule evaluation pipeline for any datapack module using {@code List<DatapackRule>}.
- * Handles validation warnings, transactional precondition checks (conditions -> cooldowns -> economy),
- * failure rolls, and success hooks with automatic fallbacks to {@code defaults.json}.
+ * Handles validation warnings and transactional evaluation:
+ * conditions -> cooldown checks -> economy balance checks -> fail_chance rolls -> selective or full
+ * economy charges & cooldown timers -> success hooks, with automatic fallbacks to {@code defaults.json}.
  */
 public final class RuleEngine {
+
+  public enum EvaluationResult {
+    PASSED,
+    DENIED,
+    FAILED
+  }
 
   private RuleEngine() {
   }
@@ -51,29 +59,34 @@ public final class RuleEngine {
   }
 
   /**
-   * Evaluates all gating rules in transactional order:
-   * conditions -> cooldown checks -> economy balance verification -> economy charges -> cooldown application.
-   *
-   * @return {@code true} if all preconditions passed and charges/cooldowns were applied
+   * Evaluates all gating and failure rules in strict transactional order:
+   * <ol>
+   *   <li>Check all {@code condition} rules (read-only).</li>
+   *   <li>Check all {@code cooldown} rules (read-only).</li>
+   *   <li>Verify all {@code economy} balances (read-only).</li>
+   *   <li>Roll all {@code fail_chance} rules. If a failure triggers, only rules with
+   *       {@code chargeOnFail=true} / {@code applyOnFail=true} are applied before executing {@code onFail}.</li>
+   *   <li>If no failure triggers, charge all {@code economy} rules and apply all {@code cooldown} rules.</li>
+   * </ol>
    */
-  public static boolean checkPreconditions(
+  public static EvaluationResult evaluate(
     @Nullable List<DatapackRule> rules,
     @NotNull ServerPlayerEntity player,
     @NotNull String context,
     @NotNull Map<String, String> placeholders
   ) {
     if (rules == null || rules.isEmpty()) {
-      return true;
+      return EvaluationResult.PASSED;
     }
 
-    // 1. Check all conditions first (zero side effects)
+    // 1. Check all conditions (zero side effects)
     for (DatapackRule rule : rules) {
       if (rule == null || !DatapackRule.TYPE_CONDITION.equals(rule.getNormalizedType())) {
         continue;
       }
       if (!ConditionJsonHelper.check(rule.getParsedConditions(context), player, context)) {
         executeOrDefault(rule.getOnDeny(), UltraDatapacksPlus.defaults.getOnDeny(), player, placeholders);
-        return false;
+        return EvaluationResult.DENIED;
       }
     }
 
@@ -82,7 +95,7 @@ public final class RuleEngine {
       if (rule == null || !DatapackRule.TYPE_COOLDOWN.equals(rule.getNormalizedType())) {
         continue;
       }
-      if (rule.getSeconds() == null || rule.getSeconds() <= 0L) {
+      if (rule.getResolvedCooldownSeconds() <= 0L) {
         continue;
       }
       String cdKey = buildCooldownKey(player, context, rule.getKey());
@@ -90,7 +103,7 @@ public final class RuleEngine {
       if (remaining > 0L) {
         Map<String, String> merged = withEntries(placeholders, Map.of("%seconds%", String.valueOf(remaining)));
         executeOrDefault(rule.getOnCooldown(), UltraDatapacksPlus.defaults.getOnCooldown(), player, merged);
-        return false;
+        return EvaluationResult.DENIED;
       }
     }
 
@@ -102,13 +115,11 @@ public final class RuleEngine {
       if (rule.getCost() == null || rule.getCost() <= 0.0) {
         continue;
       }
-      if (!ActionExecutor.hasEconomy(player, rule.getCost(), rule.getResolvedEconomyId(), rule.getResolvedCurrency())) {
+      EconomyUse economy = rule.getResolvedEconomy();
+      if (!ActionExecutor.hasEconomy(player, rule.getCost(), economy)) {
         Map<String, String> merged = withEntries(
           placeholders,
-          Map.of(
-            "%cost%", String.valueOf(rule.getCost()),
-            "%currency%", rule.getResolvedCurrency()
-          )
+          Map.of("%cost%", String.valueOf(rule.getCost()), "%currency%", economy.getCurrency())
         );
         executeOrDefault(
           rule.getOnInsufficientFunds(),
@@ -116,75 +127,33 @@ public final class RuleEngine {
           player,
           merged
         );
-        return false;
+        return EvaluationResult.DENIED;
       }
     }
 
-    // 4. Charge all economy rules
-    for (DatapackRule rule : rules) {
-      if (rule == null || !DatapackRule.TYPE_ECONOMY.equals(rule.getNormalizedType())) {
-        continue;
-      }
-      if (rule.getCost() == null || rule.getCost() <= 0.0) {
-        continue;
-      }
-      if (!ActionExecutor.chargeEconomy(player, rule.getCost(), rule.getResolvedEconomyId(), rule.getResolvedCurrency())) {
-        Map<String, String> merged = withEntries(
-          placeholders,
-          Map.of(
-            "%cost%", String.valueOf(rule.getCost()),
-            "%currency%", rule.getResolvedCurrency()
-          )
-        );
-        executeOrDefault(
-          rule.getOnInsufficientFunds(),
-          UltraDatapacksPlus.defaults.getOnInsufficientFunds(),
-          player,
-          merged
-        );
-        return false;
-      }
-    }
-
-    // 5. Apply all cooldowns
-    for (DatapackRule rule : rules) {
-      if (rule == null || !DatapackRule.TYPE_COOLDOWN.equals(rule.getNormalizedType())) {
-        continue;
-      }
-      if (rule.getSeconds() != null && rule.getSeconds() > 0L) {
-        ActionExecutor.setCooldownSeconds(buildCooldownKey(player, context, rule.getKey()), rule.getSeconds());
-      }
-    }
-
-    return true;
-  }
-
-  /**
-   * Evaluates all {@code fail_chance} rules. If any rule rolls a failure, executes its
-   * {@code onFail} hook (or {@code defaults.json} fallback) and returns {@code true}.
-   */
-  public static boolean rollFailures(
-    @Nullable List<DatapackRule> rules,
-    @NotNull ServerPlayerEntity player,
-    @NotNull Map<String, String> placeholders
-  ) {
-    if (rules == null || rules.isEmpty()) {
-      return false;
-    }
+    // 4. Roll fail_chance BEFORE charging so non-punitive rules never deduct currency on failure
     for (DatapackRule rule : rules) {
       if (rule == null || !DatapackRule.TYPE_FAIL_CHANCE.equals(rule.getNormalizedType())) {
         continue;
       }
       Double chance = rule.getChance();
-      if (chance == null || chance <= 0.0) {
+      if (chance == null || !Double.isFinite(chance) || chance <= 0.0) {
         continue;
       }
-      if (ThreadLocalRandom.current().nextDouble() < chance) {
+      if (chance >= 1.0 || ThreadLocalRandom.current().nextDouble() < chance) {
+        chargeEconomies(rules, player, placeholders, true);
+        applyCooldowns(rules, player, context, true);
         executeOrDefault(rule.getOnFail(), UltraDatapacksPlus.defaults.getOnFail(), player, placeholders);
-        return true;
+        return EvaluationResult.FAILED;
       }
     }
-    return false;
+
+    // 5. Charge all economy rules and apply all cooldowns on success path
+    if (!chargeEconomies(rules, player, placeholders, false)) {
+      return EvaluationResult.DENIED;
+    }
+    applyCooldowns(rules, player, context, false);
+    return EvaluationResult.PASSED;
   }
 
   /**
@@ -204,6 +173,60 @@ public final class RuleEngine {
         continue;
       }
       executeOrDefault(rule.getOnSuccess(), UltraDatapacksPlus.defaults.getOnSuccess(), player, placeholders);
+    }
+  }
+
+  private static boolean chargeEconomies(
+    List<DatapackRule> rules,
+    ServerPlayerEntity player,
+    Map<String, String> placeholders,
+    boolean onlyChargeOnFail
+  ) {
+    for (DatapackRule rule : rules) {
+      if (rule == null || !DatapackRule.TYPE_ECONOMY.equals(rule.getNormalizedType())) {
+        continue;
+      }
+      if (onlyChargeOnFail && !rule.isChargeOnFail()) {
+        continue;
+      }
+      if (rule.getCost() == null || rule.getCost() <= 0.0) {
+        continue;
+      }
+      EconomyUse economy = rule.getResolvedEconomy();
+      if (!ActionExecutor.chargeEconomy(player, rule.getCost(), economy)) {
+        Map<String, String> merged = withEntries(
+          placeholders,
+          Map.of("%cost%", String.valueOf(rule.getCost()), "%currency%", economy.getCurrency())
+        );
+        executeOrDefault(
+          rule.getOnInsufficientFunds(),
+          UltraDatapacksPlus.defaults.getOnInsufficientFunds(),
+          player,
+          merged
+        );
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private static void applyCooldowns(
+    List<DatapackRule> rules,
+    ServerPlayerEntity player,
+    String context,
+    boolean onlyApplyOnFail
+  ) {
+    for (DatapackRule rule : rules) {
+      if (rule == null || !DatapackRule.TYPE_COOLDOWN.equals(rule.getNormalizedType())) {
+        continue;
+      }
+      if (onlyApplyOnFail && !rule.isApplyOnFail()) {
+        continue;
+      }
+      long cooldownSec = rule.getResolvedCooldownSeconds();
+      if (cooldownSec > 0L) {
+        ActionExecutor.setCooldownSeconds(buildCooldownKey(player, context, rule.getKey()), cooldownSec);
+      }
     }
   }
 

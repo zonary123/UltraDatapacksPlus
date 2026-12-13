@@ -1,0 +1,55 @@
+{
+  "target": "cobblemon:pikachu",
+  "drops": {
+    "amount": 1,
+    "entries": [
+      {
+        "type": "ultradatapacksplus:action",
+        "percentage": 50.0,
+        "item": "minecraft:glowstone_dust",
+        "quantity": 2,
+        "rules": [
+          {
+            "type": "condition",
+            "conditions": [
+              { "type": "PERMISSION", "permission": "udp.example.drops" }
+            ]
+          },
+          {
+            "type": "on_success",
+            "onSuccess": {
+              "messages": ["&eBonus drop claimed from &f%pokemon%&e!"],
+              "economyReward": 25.0,
+              "sound": "minecraft:entity.experience_orb.pickup"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "evolutions": [
+    {
+      "id": "udp_example_pikachu_winter_raichu",
+      "variant": "level_up",
+      "result": "raichu",
+      "consumeHeldItem": false,
+      "learnableMoves": [],
+      "requirements": [
+        {
+          "variant": "level",
+          "minLevel": 30
+        },
+        {
+          "variant": "ultradatapacksplus:minecraft_month",
+          "months": [12, 1, 2]
+        },
+        {
+          "variant": "ultradatapacksplus:condition",
+          "conditions": [
+            { "type": "PERMISSION", "permission": "udp.example.evo" }
+          ]
+        }
+      ]
+    }
+  ]
+}

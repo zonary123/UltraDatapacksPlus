@@ -1,0 +1,131 @@
+name: Build & Discord Release
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["*"]
+  workflow_dispatch:
+
+env:
+  DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set project info
+        id: set-info
+        run: |
+          TAG="${{ github.ref_name }}"
+          MOD_NAME=$(grep '^mod_name=' gradle.properties | cut -d'=' -f2 | tr -d '\r')
+          MOD_VERSION=$(grep '^mod_version=' gradle.properties | cut -d'=' -f2 | tr -d '\r')
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "MOD_NAME=$MOD_NAME" >> "$GITHUB_ENV"
+          echo "MOD_VERSION=$MOD_VERSION" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: "21"
+          distribution: "temurin"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Build Fabric and NeoForge jars
+        run: ./gradlew build --no-daemon -Dorg.gradle.java.home="$JAVA_HOME"
+
+      - name: Collect release artifacts
+        run: |
+          mkdir -p release-artifacts
+          find fabric/build/libs neoforge/build/libs -maxdepth 1 -type f -name "*.jar" \
+            ! -name "*-sources.jar" ! -name "*-dev-shadow.jar" ! -name "*-shadow.jar" \
+            -exec cp {} release-artifacts/ \;
+          ls -la release-artifacts/
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: UltraDatapacksPlus-${{ env.MOD_VERSION }}
+          path: release-artifacts/*.jar
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          CHANGELOG_CONTENT=$(tr -d '\r' < CHANGELOG.md | awk '
+            /^## \[/ {
+              if (flag) exit;
+              flag = 1;
+              next;
+            }
+            flag { print }
+          ')
+          if [ -z "$(echo "$CHANGELOG_CONTENT" | tr -d '[:space:]')" ]; then
+            CHANGELOG_CONTENT="Automated release for version $TAG"
+          fi
+
+          echo "$CHANGELOG_CONTENT" > /tmp/release_notes.md
+          gh release create "$TAG" release-artifacts/*.jar \
+            --title "${MOD_NAME} ${TAG}" \
+            --notes-file /tmp/release_notes.md
+
+      - name: Send Discord Notification with Embed and Jars
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          WEBHOOK_URL=$(echo "${DISCORD_WEBHOOK_URL:-}" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+
+          if [ -z "$WEBHOOK_URL" ] || [[ ! "$WEBHOOK_URL" =~ ^https?:// ]]; then
+            echo "DISCORD_WEBHOOK_URL is not configured or invalid. Skipping Discord notification."
+            exit 0
+          fi
+
+          CHANGELOG_CONTENT=$(tr -d '\r' < CHANGELOG.md | awk '
+            /^## \[/ {
+              if (flag) exit;
+              flag = 1;
+              next;
+            }
+            flag { print }
+          ')
+          if [ -z "$(echo "$CHANGELOG_CONTENT" | tr -d '[:space:]')" ]; then
+            CHANGELOG_CONTENT="Automated release for version $TAG"
+          fi
+
+          CHANGELOG_LEN=${#CHANGELOG_CONTENT}
+          UPLOAD_MD=false
+
+          if [ "$CHANGELOG_LEN" -gt 3500 ]; then
+            echo "Changelog length ($CHANGELOG_LEN) exceeds Discord limit. Generating CHANGELOG-${TAG}.md..."
+            echo "$CHANGELOG_CONTENT" > "CHANGELOG-${TAG}.md"
+            UPLOAD_MD=true
+            EMBED_DESC="${CHANGELOG_CONTENT:0:1500}...\n\nFull changelog attached in CHANGELOG-${TAG}.md."
+          else
+            EMBED_DESC="$CHANGELOG_CONTENT"
+          fi
+
+          jq -nc --arg name "$MOD_NAME" --arg tag "$TAG" --arg changelog "$EMBED_DESC" \
+            '{content: "@everyone 🎉 New Release!", embeds:[{title:($name + " " + $tag), description:$changelog, color:3066993}]}' > /tmp/discord_embed.json
+
+          curl -fsS -X POST "$WEBHOOK_URL" \
+            -H "Content-Type: application/json" \
+            -d @/tmp/discord_embed.json || echo "Warning: Failed to send Discord embed notification"
+
+          if [ "$UPLOAD_MD" = true ] && [ -f "CHANGELOG-${TAG}.md" ]; then
+            curl -fsS -X POST "$WEBHOOK_URL" \
+              -F "file=@CHANGELOG-${TAG}.md" || echo "Warning: Failed to upload changelog .md to Discord"
+          fi
+
+          for FILE in release-artifacts/*.jar; do
+            if [ -f "$FILE" ]; then
+              echo "Uploading $FILE to Discord..."
+              curl -fsS -X POST "$WEBHOOK_URL" \
+                -F "file=@${FILE}" || echo "Warning: Failed to upload $FILE to Discord"
+            fi
+          done

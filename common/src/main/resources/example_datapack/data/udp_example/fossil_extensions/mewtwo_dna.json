@@ -1,0 +1,56 @@
+{
+  "fossil": "udp_example:mewtwo_dna",
+  "reviveTimeTicks": 400,
+  "results": [
+    { "properties": "mewtwo lvl=50", "weight": 85.0 },
+    { "properties": "mewtwo shiny=yes lvl=60", "weight": 15.0 }
+  ],
+  "rules": [
+    {
+      "type": "condition",
+      "conditions": [
+        { "type": "PERMISSION", "permission": "udp.example.fossil" }
+      ],
+      "onDeny": {
+        "messages": ["&cYou need the permission 'udp.example.fossil' to revive this custom fossil!"],
+        "sound": "minecraft:entity.villager.no"
+      }
+    },
+    {
+      "type": "cooldown",
+      "duration": "5m",
+      "key": "example_mewtwo_fossil",
+      "applyOnFail": false
+    },
+    {
+      "type": "economy",
+      "cost": 500.0,
+      "chargeOnFail": false,
+      "economy": {
+        "economyId": "impactor",
+        "currency": "dollars"
+      }
+    },
+    {
+      "type": "fail_chance",
+      "chance": 0.1,
+      "onFail": {
+        "messages": ["&cThe DNA sample destabilized during revival!"],
+        "commands": ["give %player% minecraft:bone_meal 2"],
+        "sound": "minecraft:entity.item.break"
+      }
+    },
+    {
+      "type": "on_success",
+      "onSuccess": {
+        "messages": ["&aYou revived &f%pokemon%&a from &f%fossil%&a!"],
+        "commands": ["say %player% revived %pokemon%!"],
+        "sound": "minecraft:entity.player.levelup",
+        "particle": {
+          "particle": "minecraft:happy_villager",
+          "numberParticles": 20
+        }
+      }
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import com.cobblemon.mod.common.api.pokemon.PokemonProperties;
 import com.cobblemon.mod.common.api.tags.CobblemonItemTags;
 import com.cobblemon.mod.common.block.multiblock.FossilMultiblockStructure;
 import com.cobblemon.mod.common.item.PokeBallItem;
+import com.kingpixel.ultradatapacksplus.core.RuleEngine;
 import com.kingpixel.ultradatapacksplus.modules.fossils.FossilExtension;
 import com.kingpixel.ultradatapacksplus.modules.fossils.FossilExtensionService;
 import net.minecraft.block.BlockState;
@@ -88,12 +89,13 @@ public abstract class FossilMultiblockStructureMixin {
       return;
     }
 
-    if (!FossilExtensionService.checkAndChargePlayer(ext, serverPlayer)) {
+    RuleEngine.EvaluationResult eval = FossilExtensionService.evaluateExtraction(ext, serverPlayer);
+    if (eval == RuleEngine.EvaluationResult.DENIED) {
       cir.setReturnValue(ActionResult.FAIL);
       return;
     }
 
-    if (FossilExtensionService.rollFailure(ext, serverPlayer)) {
+    if (eval == RuleEngine.EvaluationResult.FAILED) {
       stack.decrementUnlessCreative(1, serverPlayer);
       this.hasCreatedPokemon = false;
       this.fossilOwnerUUID = null;

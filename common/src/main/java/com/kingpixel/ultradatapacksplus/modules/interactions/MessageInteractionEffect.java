@@ -23,13 +23,20 @@ public class MessageInteractionEffect implements InteractionEffect {
 
   @Override
   public void applyEffect(@NotNull PokemonEntity pokemon, @NotNull ServerPlayerEntity player) {
-    if (!UltraDatapacksPlus.config.getModules().isInteractions() || message == null || message.isBlank()) {
+    if (!UltraDatapacksPlus.config.getModules().isInteractions()
+      || pokemon.getPokemon() == null
+      || message == null
+      || message.isBlank()) {
       return;
     }
-    String species = pokemon.getPokemon().getSpecies().getName();
-    String resolved = message
-      .replace("%player%", player.getName().getString())
-      .replace("%pokemon%", species);
-    ActionExecutor.sendMessage(player, resolved);
+    try {
+      String species = pokemon.getPokemon().getSpecies().getName();
+      String resolved = message
+        .replace("%player%", player.getName().getString())
+        .replace("%pokemon%", species);
+      ActionExecutor.sendMessage(player, resolved);
+    } catch (Exception e) {
+      UltraDatapacksPlus.LOGGER.error("Error applying interaction effect '{}'", ID, e);
+    }
   }
 }

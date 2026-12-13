@@ -2,6 +2,7 @@ package com.kingpixel.ultradatapacksplus.modules.berries;
 
 import com.cobblemon.mod.common.api.berry.GrowthFactor;
 import com.kingpixel.ultradatapacksplus.UltraDatapacksPlus;
+import com.kingpixel.ultradatapacksplus.core.DateCache;
 import lombok.Getter;
 import lombok.Setter;
 import net.minecraft.block.BlockState;
@@ -10,13 +11,13 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.WorldView;
 import org.jetbrains.annotations.NotNull;
 
-import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Berry {@link GrowthFactor} granting bonus yield during configured real-world calendar months (1..12).
+ * Uses a cached month bitmask and {@link DateCache} for O(1) allocation-free checks.
  */
 @Getter
 @Setter
@@ -27,6 +28,9 @@ public class RealSeasonGrowthFactor implements GrowthFactor {
   private List<Integer> months = Collections.emptyList();
   private int minBonus = 1;
   private int maxBonus = 2;
+
+  private transient int monthMask;
+  private transient boolean maskInitialized;
 
   public RealSeasonGrowthFactor() {
   }
@@ -40,11 +44,30 @@ public class RealSeasonGrowthFactor implements GrowthFactor {
 
   @Override
   public boolean isValid(@NotNull WorldView world, @NotNull BlockState state, @NotNull BlockPos pos) {
-    if (months == null || months.isEmpty()) {
-      return true;
+    if (!UltraDatapacksPlus.config.getModules().isBerries()) {
+      return false;
     }
-    int currentMonth = LocalDate.now().getMonthValue();
-    return months.contains(currentMonth);
+    if (!maskInitialized) {
+      initMonthMask();
+    }
+    if (monthMask == 0) {
+      return months == null || months.isEmpty();
+    }
+    int currentMonth = DateCache.today().getMonthValue();
+    return (monthMask & (1 << currentMonth)) != 0;
+  }
+
+  private void initMonthMask() {
+    maskInitialized = true;
+    int mask = 0;
+    if (months != null) {
+      for (Integer m : months) {
+        if (m != null && m >= 1 && m <= 12) {
+          mask |= (1 << m);
+        }
+      }
+    }
+    monthMask = mask;
   }
 
   @Override

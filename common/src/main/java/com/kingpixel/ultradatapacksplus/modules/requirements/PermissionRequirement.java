@@ -3,6 +3,7 @@ package com.kingpixel.ultradatapacksplus.modules.requirements;
 import com.cobblemon.mod.common.api.pokemon.requirement.Requirement;
 import com.cobblemon.mod.common.pokemon.Pokemon;
 import com.kingpixel.cobbleutils.api.PermissionApi;
+import com.kingpixel.ultradatapacksplus.UltraDatapacksPlus;
 import lombok.Getter;
 import lombok.Setter;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -25,13 +26,21 @@ public class PermissionRequirement implements Requirement, UltraRequirementMarke
 
   @Override
   public boolean check(@NotNull Pokemon pokemon) {
+    if (!UltraDatapacksPlus.config.getModules().isRequirements()) {
+      return true;
+    }
     if (permission == null || permission.isBlank()) {
       return true;
     }
-    ServerPlayerEntity owner = pokemon.getOwnerPlayer();
-    if (owner == null) {
+    try {
+      ServerPlayerEntity owner = pokemon.getOwnerPlayer();
+      if (owner == null) {
+        return false;
+      }
+      return PermissionApi.hasPermission(owner, permission, level);
+    } catch (Exception e) {
+      UltraDatapacksPlus.LOGGER.error("Error evaluating PermissionRequirement '{}'", permission, e);
       return false;
     }
-    return PermissionApi.hasPermission(owner, permission, level);
   }
 }

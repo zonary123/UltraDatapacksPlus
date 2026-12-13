@@ -30,5 +30,9 @@ public final class BerriesModule implements DatapackModule {
       Reflection.getOrCreateKotlinClass(RealSeasonGrowthFactor.class),
       RealSeasonGrowthFactor.ID
     );
+    CobblemonGrowthFactorAdapter.INSTANCE.register(
+      Reflection.getOrCreateKotlinClass(MinecraftSeasonGrowthFactor.class),
+      MinecraftSeasonGrowthFactor.ID
+    );
   }
 }

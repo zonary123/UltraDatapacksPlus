@@ -40,6 +40,9 @@ public class TimeOfDayGrowthFactor implements GrowthFactor {
 
   @Override
   public boolean isValid(@NotNull WorldView world, @NotNull BlockState state, @NotNull BlockPos pos) {
+    if (!UltraDatapacksPlus.config.getModules().isBerries()) {
+      return false;
+    }
     if (!(world instanceof World level)) {
       return false;
     }

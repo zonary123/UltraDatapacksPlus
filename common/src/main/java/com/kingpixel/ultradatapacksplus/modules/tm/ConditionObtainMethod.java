@@ -51,6 +51,18 @@ public class ConditionObtainMethod extends BaseObtainMethod {
 
   @Override
   public boolean matches(@NotNull ServerPlayerEntity player) {
-    return ConditionJsonHelper.check(getConditions(), player, "ConditionObtainMethod");
+    if (!UltraDatapacksPlus.config.getModules().isTmObtainMethods()) {
+      return false;
+    }
+    try {
+      return ConditionJsonHelper.check(getConditions(), player, "ConditionObtainMethod");
+    } catch (Exception e) {
+      UltraDatapacksPlus.LOGGER.error(
+        "Error evaluating TM condition obtain method for player '{}'",
+        player.getName().getString(),
+        e
+      );
+      return false;
+    }
   }
 }

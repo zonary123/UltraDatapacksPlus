@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "neededInstalledMods": [],
+  "neededUninstalledMods": [],
+  "selector": {
+    "buckets": ["ultra-rare"]
+  },
+  "components": [
+    {
+      "type": "ultradatapacksplus:condition",
+      "daysOfWeek": ["SATURDAY", "SUNDAY"],
+      "weightMultiplier": 2.0,
+      "conditions": [
+        { "type": "PERMISSION", "permission": "udp.example.vip" }
+      ]
+    }
+  ]
+}

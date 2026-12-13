@@ -1,5 +1,6 @@
 package com.kingpixel.ultradatapacksplus.config;
 
+import com.google.gson.JsonPrimitive;
 import com.kingpixel.cobbleutils.util.Utils;
 import com.kingpixel.cobbleutils.util.UtilsFile;
 import com.kingpixel.ultradatapacksplus.UltraDatapacksPlus;
@@ -46,7 +47,7 @@ public class DefaultsConfig {
   private static ActionHook createDefault(List<String> messages, String sound) {
     ActionHook hook = new ActionHook();
     hook.setMessages(messages);
-    hook.setSound(sound);
+    hook.setSound(new JsonPrimitive(sound));
     return hook;
   }
 

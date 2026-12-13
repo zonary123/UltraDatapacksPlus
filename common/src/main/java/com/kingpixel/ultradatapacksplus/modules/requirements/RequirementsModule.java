@@ -30,5 +30,13 @@ public final class RequirementsModule implements DatapackModule {
       PermissionRequirement.ADAPTER_VARIANT,
       Reflection.getOrCreateKotlinClass(PermissionRequirement.class)
     );
+    CobblemonRequirementAdapter.INSTANCE.registerType(
+      MinecraftMonthRequirement.ADAPTER_VARIANT,
+      Reflection.getOrCreateKotlinClass(MinecraftMonthRequirement.class)
+    );
+    CobblemonRequirementAdapter.INSTANCE.registerType(
+      RealDateRequirement.ADAPTER_VARIANT,
+      Reflection.getOrCreateKotlinClass(RealDateRequirement.class)
+    );
   }
 }
