@@ -1,93 +1,98 @@
+<div align="center">
+
 # UltraDatapacksPlus
 
-[![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-brightgreen)](#requirements)
-[![Cobblemon](https://img.shields.io/badge/Cobblemon-1.8.4%2B-blue)](#requirements)
-[![Loaders](https://img.shields.io/badge/Loaders-Fabric%20%7C%20NeoForge-orange)](#requirements)
-[![Server-Side](https://img.shields.io/badge/Environment-100%25%20Server--Side-purple)](#how-it-works)
-[![License](https://img.shields.io/badge/License-CC--BY--NC--4.0-lightgrey)](#license)
+**Supercharge Cobblemon's native datapacks with CobbleUtils — 100% server-side.**
 
-**UltraDatapacksPlus** supercharges **Cobblemon's native datapacks** with the full power of **CobbleUtils**—permissions, conditions, economy, cooldowns, custom reactions, and real/in-game calendars—all **100% server-side** so players on unmodified Cobblemon clients can join seamlessly.
+[![Latest Release](https://img.shields.io/github/v/release/zonary123/UltraDatapacksPlus?style=flat-square&color=2ecc71)](https://github.com/zonary123/UltraDatapacksPlus/releases)
+[![CI Build](https://img.shields.io/github/actions/workflow/status/zonary123/UltraDatapacksPlus/build.yml?branch=main&style=flat-square)](https://github.com/zonary123/UltraDatapacksPlus/actions)
+[![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-brightgreen?style=flat-square)](#requirements)
+[![Cobblemon](https://img.shields.io/badge/Cobblemon-1.8.4%2B-3498db?style=flat-square)](#requirements)
+[![Loaders](https://img.shields.io/badge/Loaders-Fabric%20%7C%20NeoForge-e67e22?style=flat-square)](#requirements)
+[![Server-Side](https://img.shields.io/badge/Environment-100%25%20Server--Side-9b59b6?style=flat-square)](#why-ultradatapacksplus)
+[![License](https://img.shields.io/badge/License-CC--BY--NC--4.0-lightgrey?style=flat-square)](#license)
 
-> **Looking for JSON syntax, copy-paste examples, and configuration guides?**
-> Read the full [**WIKI.md**](common/src/main/resources/WIKI.md) *(also auto-generated inside `config/cobbleutils/ultradatapacksplus/WIKI.md` on server startup)*.
+[**Usage Wiki**](common/src/main/resources/WIKI.md) · [**Changelog**](CHANGELOG.md) · [**Releases**](https://github.com/zonary123/UltraDatapacksPlus/releases) · [**Quick Start**](#quick-start)
 
----
-
-## What Problem Does It Solve?
-
-Cobblemon's datapack system is already flexible for vanilla gameplay, but multiplayer servers constantly hit the same wall: **native datapacks don't know about your server's ecosystem.**
-
-Out of the box, a Cobblemon datapack cannot:
-- Require a **LuckPerms permission** or **CobbleUtils `Condition`** to unlock a TM, trigger a spawn, claim a drop, or evolve a Pokémon.
-- Charge **server currency** (Impactor / CobbleUtils economy), enforce **per-player cooldowns**, or roll a **failure chance** inside dialogues, interactions, drops, or fossils.
-- Run **seasonal events** tied to either **real-world dates/weekends** or an **in-game Minecraft calendar** (e.g. every 30 Minecraft days = 1 month).
-- Send formatted messages, play private sounds, deposit rewards, or execute console/player commands directly from Cobblemon's native JSON files.
-
-**UltraDatapacksPlus does NOT replace Cobblemon datapacks or force you into proprietary formats.** Instead, it plugs directly into Cobblemon's own native datapack adapters so you simply add new capabilities right inside the Cobblemon JSON files you already use.
+</div>
 
 ---
 
-## How It Works
+## What Is UltraDatapacksPlus?
 
-### 100% Server-Side & Vanilla-Client Safe
-Every extension runs strictly on the server. Where Cobblemon syncs registries to the client (such as TMs, requirements, baits, or fossils), UltraDatapacksPlus automatically uses safe vanilla wire fallbacks so unmodified clients **never disconnect** and never see broken entries.
+**UltraDatapacksPlus** bridges **Cobblemon's native datapack system** with the full power of **CobbleUtils**—unlocking permissions, 37 player/world conditions, server economy, cooldowns, weighted rewards, animations, and real/in-game seasonal calendars **without requiring any client-side mod installation**.
 
-### Native CobbleUtils Ecosystem Integration
-UltraDatapacksPlus reuses **CobbleUtils' own native models** directly inside Cobblemon datapacks instead of reinventing them:
-- **`Condition`** — Every CobbleUtils condition type works natively inside Cobblemon spawns, spawn rules, drops, TMs, evolutions, dialogues, interactions, fossils, and MoLang scripts.
-- **`AdvancedItemChance`** — Trigger full CobbleUtils loot tables, animations, item/Pokémon rewards, and permission-scaled drops directly from any `ActionHook`.
-- **`EconomyUse`, `DurationValue`, `Sound`, and `Particle`** — Native CobbleUtils economy providers, human-readable cooldowns (`"30s"`, `"5m"`, `"1h"`), sounds, and particle effects.
+It does **not** invent a separate datapack format or replace Cobblemon's JSONs. Instead, it plugs directly into Cobblemon's own native adapters so server owners and datapack creators can simply add richer logic right inside the Cobblemon datapack files they already use.
 
-### Composable Rules (`rules`) & Global Fallbacks (`defaults.json`)
-Instead of repeating flat message/command fields across every datapack, supported adapters accept a composable `rules` list (`condition`, `economy`, `cooldown`, `fail_chance`, `on_success`) evaluated in strict transactional order:
-- Players are **never** charged money or locked into a cooldown if a condition, cooldown, or balance check fails.
-- `fail_chance` rolls **before** deducting currency or setting cooldowns—by default (`chargeOnFail: false`, `applyOnFail: false`), failed attempts do not punish the player's wallet or cooldown unless you explicitly opt in (`"chargeOnFail": true` / `"applyOnFail": true`) for risk-based mechanics.
-- If a datapack omits a reaction hook (like `onDeny`, `onFail`, or `onSuccess`), the mod logs a helpful console warning and automatically falls back to your customizable defaults in `config/cobbleutils/ultradatapacksplus/defaults.json`.
-
-### Built for High-Population Servers
-- **Zero-allocation hot paths:** Cached calendar lookups (`DateCache`), `EnumSet` day checks, O(1) month bitmasks, and bounded Caffeine caches for MoLang condition parsing.
-- **Fault-tolerant by design:** Malformed datapack entries log a clear error and fall back safely instead of crashing server ticks.
-- **Live module management:** Turn any of the 11 modules on or off at runtime with `/udp toggle <module>` without restarting the server.
+> **Looking for JSON syntax, all 37 CobbleUtils conditions, and copy-paste examples?**
+> Open the complete [**WIKI.md**](common/src/main/resources/WIKI.md) *(also auto-extracted into `config/cobbleutils/ultradatapacksplus/WIKI.md` on server startup)*.
 
 ---
 
-## What Can You Customize? (11 Native Systems)
+## Why UltraDatapacksPlus?
 
-| Module | Native Cobblemon System Extended | What You Can Build |
+### The Problem
+Vanilla Cobblemon datapacks are great for singleplayer, but multiplayer servers quickly hit a wall: **native datapacks don't know about your server's economy, ranks, or custom events.**
+
+### What You Can Build With It
+- **Rank & Progression Gates:** Lock TMs, rare wild spawns, boss drops, or evolutions behind LuckPerms permissions, held items, party Pokémon, custom zones, or nested `AND`/`OR`/`NOT` conditions.
+- **Custom Economy & Cooldowns:** Charge server currency, enforce human-readable cooldowns (`30s`, `5m`, `1h`), or roll failure chances inside fossils, drops, dialogues, and Pokémon interactions—without writing a single line of Java.
+- **Seasonal Worlds (Real or In-Game):** Drive seasonal spawns, berry yields, evolutions, and NPC shops using either real-world dates/weekends or a configurable **in-game Minecraft calendar** (e.g. 4 seasons or 12 virtual months).
+- **Zero-Code NPC Shops & Rewards:** Trigger CobbleUtils loot tables, animations, private sounds, particle bursts, and formatted messages directly from Cobblemon's native dialogues, interactions, drops, and fossils.
+
+---
+
+## Architecture Highlights
+
+- **100% Vanilla-Client Safe:** Everything runs strictly server-side with safe wire fallbacks for synced registries (TMs, requirements, baits, fossils). Unmodified Cobblemon clients never disconnect.
+- **Native CobbleUtils Models:** Directly reuses CobbleUtils' `Condition` (37 types), `AdvancedItemChance`, `EconomyUse`, `DurationValue`, `Sound`, and `Particle` models instead of reinventing them.
+- **Fair Transactional Rules (`rules`) & `defaults.json`:** Rules evaluate in strict order (`condition` → `cooldown` check → `economy` balance → `fail_chance` → charge/cooldown → `on_success`). Players are never charged or put on cooldown if a condition fails or if a roll fails (unless you opt in with `chargeOnFail: true` / `applyOnFail: true`). Omitted hooks log a clear console warning and fall back to `defaults.json`.
+- **Built for High-Population Servers:** Cached date lookups, `EnumSet` day checks, O(1) month bitmasks, Caffeine-cached MoLang condition parsing, and defensive error handling across every module.
+- **Live Module Control:** Enable or disable any of the 11 modules at runtime via `/udp toggle <module>` without restarting the server.
+
+---
+
+## Included Modules (11 Native Cobblemon Systems)
+
+| Module ID | Native Cobblemon System | Capabilities Added |
 | :--- | :--- | :--- |
-| **`tm`** | `data/cobblemon/tms/*.json` | Lock TMs behind LuckPerms permissions or any CobbleUtils `Condition`. |
-| **`fossils`** | Fossil Multiblock (`fossil_extensions`) | Weighted revival pools, custom revival times, economy fees, cooldowns, failure chances, and custom success/fail reactions. |
-| **`spawning`** | Any spawn JSON `condition` | Restrict wild spawns by CobbleUtils `Condition`, nearby player radius, real-world event dates, weekends, or in-game Minecraft months. |
-| **`spawn_rules`** | `data/<ns>/spawn_rules/*.json` | Gate or dynamically multiply spawn weights (`weightMultiplier`) using CobbleUtils `Condition`s and calendars. |
-| **`drops`** | `species/*.json` & `species_additions/*.json` | Conditional drops that check CobbleUtils `Condition`s, charge/reward currency, apply cooldowns, drop items, or run commands. |
-| **`interactions`** | `data/<ns>/pokemon_interactions/*.json` | Right-click Pokémon to run rule-gated commands, send messages, or modify traits (shiny, scale, friendship, levels, aspects). |
-| **`baits`** | `data/<ns>/spawn_bait_effects/*.json` | Custom fishing & PokéSnack baits granting Hidden Abilities, scale multipliers, bonus levels, shiny chances, or custom aspects. |
-| **`requirements`** | Evolution & Interaction `requirements` | Gate evolutions/interactions by CobbleUtils `Condition`, permission, real-world dates/weekends, or in-game Minecraft months. |
-| **`dialogues`** | `data/<ns>/dialogues/*.json` | Native dialogue predicates (`Condition` + calendars) and rule-powered dialogue actions—no hand-written MoLang required. |
-| **`molang`** | Player MoLang (`q.player.*`) | Check permissions, conditions, balances, add/remove money, send messages, run commands, or query Minecraft month/day in scripts. |
-| **`berries`** | Berry `growthFactors` | Boost berry yields by in-game time of day, real-world months, or configurable in-game Minecraft calendar months. |
+| **`tm`** | `data/cobblemon/tms/*.json` | Gate TM unlocks behind permissions or any CobbleUtils `Condition`. |
+| **`fossils`** | Fossil Multiblock (`fossil_extensions`) | Weighted revival pools, custom revival times, `CustomModelData`/NBT custom fossil items, and composable `rules`. |
+| **`spawning`** | Any spawn JSON `condition` | Restrict spawns by CobbleUtils `Condition`, player radius, real dates, weekends, or Minecraft calendar months. |
+| **`spawn_rules`** | `data/<ns>/spawn_rules/*.json` | Gate or multiply spawn weights (`weightMultiplier`) using CobbleUtils `Condition`s and calendars. |
+| **`drops`** | `species/*.json` & `species_additions/*.json` | Rule-powered conditional drops with items, economy rewards, cooldowns, sounds, and `AdvancedItemChance`. |
+| **`interactions`** | `data/<ns>/pokemon_interactions/*.json` | Rule-gated commands, formatted messages, and Pokémon trait edits (shiny, scale, friendship, levels, aspects). |
+| **`baits`** | `data/<ns>/spawn_bait_effects/*.json` | Fishing & PokéSnack effects: Hidden Ability, scale multiplier, bonus levels, shiny chance, custom aspects. |
+| **`requirements`** | Evolution & Interaction `requirements` | Gate evolutions/interactions by CobbleUtils `Condition`, permission, real dates/weekends, or Minecraft months. |
+| **`dialogues`** | `data/<ns>/dialogues/*.json` | Native dialogue predicates (`Condition` + calendars) and rule-powered actions—no hand-written MoLang needed. |
+| **`molang`** | Player MoLang (`q.player.*`) | 9 server-side functions for permissions, conditions, economy, commands, messages, and Minecraft calendar queries. |
+| **`berries`** | Berry `growthFactors` | Bonus berry yields by time of day, real-world months, or configurable in-game Minecraft calendar months. |
 
 ---
 
-## Requirements & Installation
+## Requirements
 
-| Dependency | Version | Notes |
-| :--- | :--- | :--- |
-| **Minecraft** | `1.21.1` | Fabric or NeoForge |
-| **Cobblemon** | `1.8.4+` | Required |
-| **CobbleUtils** | Latest `1.21.1` | Required (conditions, permissions, economy, formatting) |
-| **CobblemonPatches** | `1.2.9+` | Optional *(recommended for full server-side TM unlock enforcement)* |
-
-1. Place **UltraDatapacksPlus**, **Cobblemon**, and **CobbleUtils** into your server's `mods/` folder.
-2. Start the server—configuration files and the full `WIKI.md` guide are generated automatically inside `config/cobbleutils/ultradatapacksplus/`.
-3. Use `/udp status`, `/udp reload`, `/udp toggle <module>`, or `/udp example` (exports a complete ready-to-test example datapack into your world's `datapacks/` folder) with permission `ultradatapacksplus.admin` / OP level 2.
+| Dependency | Version | Required? | Purpose |
+| :--- | :--- | :--- | :--- |
+| **Minecraft** | `1.21.1` (Fabric / NeoForge) | Required | Server platform |
+| **Cobblemon** | `1.8.4+` | Required | Base Cobblemon registries & datapacks |
+| **CobbleUtils** | Latest `1.21.1` | Required | Conditions, economy, permissions, rewards, formatting |
+| **CobblemonPatches** | `1.2.9+` | Optional *(recommended)* | Full server-side TM unlock enforcement on Cobblemon 1.8.x |
 
 ---
 
-## Documentation & Links
+## Quick Start
 
-- **Complete Usage Guide & JSON Examples:** [**WIKI.md**](common/src/main/resources/WIKI.md)
-- **Version History:** [**CHANGELOG.md**](CHANGELOG.md)
+1. Download the **Fabric** or **NeoForge** jar from [**Releases**](https://github.com/zonary123/UltraDatapacksPlus/releases) and place it in your server's `mods/` folder alongside Cobblemon and CobbleUtils.
+2. Start the server. Configs (`config.json`, `defaults.json`, `lang/en.json`) and the full **`WIKI.md`** are generated automatically in `config/cobbleutils/ultradatapacksplus/`.
+3. Run `/udp example` followed by `/reload` to export a ready-to-test example datapack showcasing all 11 modules straight into your world's `datapacks/` folder!
+
+| Command *(permission: `ultradatapacksplus.admin` / OP 2)* | Description |
+| :--- | :--- |
+| `/udp status` | Shows the enabled/disabled status of all 11 modules. |
+| `/udp toggle <module>` | Enables or disables any module live without restarting. |
+| `/udp reload` | Reloads `config.json`, `defaults.json`, `lang/*.json`, and refreshes `WIKI.md`. |
+| `/udp example` *(alias: `/udp importexample`)* | Exports the bundled 11-module example datapack into the active world. |
 
 ---
 
@@ -99,7 +104,7 @@ Requires **JDK 21**:
 ./gradlew build
 ```
 
-Compiled jars are output under `fabric/build/libs/` and `neoforge/build/libs/`.
+Production jars are generated in `fabric/build/libs/` and `neoforge/build/libs/`.
 
 ---
 
